@@ -249,11 +249,7 @@ Tests are not throwaway scaffolding. Unmaintained, misleading, or non-determinis
 
 ## Unity Test Framework — Additional Guidance
 
-These are Unity Test Framework / NUnit facts, cited to the Unity and NUnit documentation. The
-project-specific application of them (always-`[Test]`, no-`[Description]`-boilerplate, the VContainer
-stub, etc.) lives in [`testing-conventions.md`](testing-conventions.md) § "Unity-test project
-conventions". The operational recipes for *running* the tests (CLI result parsing, editor-lock check,
-run-freshness verification) live in [`testing-workflow.md`](testing-workflow.md).
+These are Unity Test Framework / NUnit facts, cited to the Unity and NUnit documentation. 
 
 ## 1. Test Runner Window — What Is Actually Displayed
 
@@ -386,7 +382,6 @@ Per Unity's [Package layout](https://docs.unity3d.com/Manual/cus-layout.html) an
       <organization-name>.<package-name>.Tests.asmdef
 ```
 
-(This repository's concrete `CoreSDK.*` test layout tree lives in [`unity-project-structure.md`](unity-project-structure.md) §1, and test conventions live in [`testing-conventions.md`](testing-conventions.md).)
 
 **`.asmdef` settings for EditMode test assemblies:**
 
