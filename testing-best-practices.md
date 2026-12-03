@@ -401,7 +401,7 @@ Per Unity's [Package layout](https://docs.unity3d.com/Manual/cus-layout.html) an
 }
 ```
 
-(Pattern per Unity's [Assembly Definition File Format](https://docs.unity3d.com/Manual/AssemblyDefinitionFileFormat.html) and [Unity Test Framework](https://docs.unity3d.com/Packages/com.unity.test-framework@1.4/manual/index.html) (general 1.4 reference; the harness pins `1.6.0`); this repository's own EditMode test asmdefs under `src/CoreSDK.Redux.*/Tests/Editor/` use `"overrideReferences": false` and `"precompiledReferences": []`.)
+(Pattern per Unity's [Assembly Definition File Format](https://docs.unity3d.com/Manual/AssemblyDefinitionFileFormat.html) and [Unity Test Framework](https://docs.unity3d.com/Packages/com.unity.test-framework@1.4/manual/index.html).)
 
 Test assemblies are automatically excluded from production builds by Unity. They must never be referenced by any production assembly.
 
