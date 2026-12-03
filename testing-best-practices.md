@@ -1,6 +1,6 @@
 # Testing Best Practices
 
-This document consolidates externally-sourced testing guidance across unit testing and Unity Test Framework EditMode testing. Every prescription cites external authority (Microsoft Learn, Roy Osherove, Robert C. Martin, Unity / NUnit documentation). Project-specific test conventions and operational test-running recipes belong in the adopting repository's own docs.
+This document consolidates externally-sourced testing guidance across unit testing and Unity Test Framework EditMode testing. Every prescription cites external authority (Microsoft Learn, Roy Osherove, Robert C. Martin, Unity / NUnit documentation).
 
 **General testing references:** [Microsoft .NET testing docs](https://learn.microsoft.com/en-us/dotnet/core/testing/unit-testing-best-practices), Roy Osherove's naming standards, Martin Fowler's and Robert C. Martin's foundational writing.
 **Unity testing reference:** [Unity Test Framework documentation](https://docs.unity3d.com/Packages/com.unity.test-framework@1.4/manual/index.html)
@@ -206,6 +206,8 @@ Using the wrong term creates incorrect assumptions about what a test actually ve
 
 > "You run Assert operations against a mock object, but not against a stub." — Microsoft
 
+> **Terminology note:** Microsoft's unit-testing guide (updated 2026-11-06) explicitly notes that testing literature uses these terms inconsistently: common .NET usage treats *fake* as the generic umbrella term (covering both stubs and mocks), whereas classic xUnit / Fowler / Meszaros literature (reflected in the table above) uses *fake* more narrowly for a working simplified implementation.
+
 ---
 
 ## 11. Code Coverage is a Tool, Not a Goal
@@ -232,6 +234,7 @@ Tests are not throwaway scaffolding. Unmaintained, misleading, or non-determinis
 
 ---
 
+
 ## Reference Links
 
 - [Unit testing best practices — Microsoft Learn](https://learn.microsoft.com/en-us/dotnet/core/testing/unit-testing-best-practices)
@@ -246,7 +249,11 @@ Tests are not throwaway scaffolding. Unmaintained, misleading, or non-determinis
 
 ## Unity Test Framework — Additional Guidance
 
-These are Unity Test Framework / NUnit facts, cited to the Unity and NUnit documentation.
+These are Unity Test Framework / NUnit facts, cited to the Unity and NUnit documentation. The
+project-specific application of them (always-`[Test]`, no-`[Description]`-boilerplate, the VContainer
+stub, etc.) lives in [`testing-conventions.md`](testing-conventions.md) § "Unity-test project
+conventions". The operational recipes for *running* the tests (CLI result parsing, editor-lock check,
+run-freshness verification) live in [`testing-workflow.md`](testing-workflow.md).
 
 ## 1. Test Runner Window — What Is Actually Displayed
 
@@ -271,7 +278,7 @@ Understanding what the Test Runner UI renders directly shapes how tests should b
 - In **CI**, a reviewer who sees a failing test will open the source file to understand and fix it anyway. The description rarely saves that step.
 - `[Description]` adds a maintenance burden: it can drift out of sync with the test, becoming misleading.
 
-*Nothing here.*
+
 
 ---
 
@@ -289,6 +296,8 @@ Understanding what the Test Runner UI renders directly shapes how tests should b
 - Runs within `EditorApplication.update` in EditMode, not a MonoBehaviour coroutine.
 - **Coroutines or frame-throttle operators that rely on per-frame ticks may not advance** in synchronous EditMode tests.
 
+
+
 ---
 
 ## 3. `[Category]` — CI Filtering, Not UI Filtering
@@ -299,7 +308,7 @@ Understanding what the Test Runner UI renders directly shapes how tests should b
 - **CLI test runs:** `-testCategory "Unit"` or `-testCategory "!Integration"` when invoking `Unity.exe -runTests`.
 - **Programmatic filtering** via `TestRunnerApi` with `Filter.categoryNames`.
 
-Use `[Category("...")]` for CI test filtering (`-testCategory`), not for Test Runner UI grouping.
+
 
 ---
 
@@ -331,7 +340,7 @@ public void TearDown() => Object.DestroyImmediate(_gameObject);
 public void TearDown() => Object.Destroy(_gameObject);
 ```
 
-Keep EditMode lifecycle hooks deterministic and side-effect free.
+
 
 ---
 
@@ -363,26 +372,41 @@ LogAssert.ignoreFailingMessages = true;
 
 ## 6. Assembly Structure for Test Assemblies
 
-This section covers Unity EditMode test assemblies inside a UPM package:
+Per Unity's [Package layout](https://docs.unity3d.com/Manual/cus-layout.html) and [Add tests to a package](https://docs.unity3d.com/Manual/cus-tests.html) guidance, UPM test assemblies live under `Tests/Editor/` (EditMode) and `Tests/Runtime/` (PlayMode) and follow this naming pattern:
 
 ```
-<PackageRoot>/
-  <Module>.asmdef          ← production code; no test references (or under Runtime/)
+<package-root>/
+  Runtime/
+    <organization-name>.<package-name>.asmdef
   Tests/
     Editor/
-      <Module>.Editor.Tests.asmdef   ← test assembly
+      <organization-name>.<package-name>.Editor.Tests.asmdef
       *Tests.cs
+    Runtime/
+      <organization-name>.<package-name>.Tests.asmdef
 ```
+
+(This repository's concrete `CoreSDK.*` test layout tree lives in [`unity-project-structure.md`](unity-project-structure.md) §1, and test conventions live in [`testing-conventions.md`](testing-conventions.md).)
 
 **`.asmdef` settings for EditMode test assemblies:**
 
 ```json
 {
+  "name": "<organization-name>.<package-name>.Editor.Tests",
+  "references": [
+    "UnityEngine.TestRunner",
+    "UnityEditor.TestRunner",
+    "<production-assembly>"
+  ],
   "includePlatforms": ["Editor"],
-  "references": ["GUID:<production-assembly-guid>"],
-  "autoReferenced": false
+  "overrideReferences": true,
+  "precompiledReferences": ["nunit.framework.dll"],
+  "autoReferenced": false,
+  "defineConstraints": ["UNITY_INCLUDE_TESTS"]
 }
 ```
+
+(Pattern per Unity's [Assembly Definition File Format](https://docs.unity3d.com/Manual/AssemblyDefinitionFileFormat.html) and [Unity Test Framework](https://docs.unity3d.com/Packages/com.unity.test-framework@1.4/manual/index.html) (general 1.4 reference; the harness pins `1.6.0`); this repository's own EditMode test asmdefs under `src/CoreSDK.Redux.*/Tests/Editor/` use `"overrideReferences": false` and `"precompiledReferences": []`.)
 
 Test assemblies are automatically excluded from production builds by Unity. They must never be referenced by any production assembly.
 
@@ -394,24 +418,24 @@ Test assemblies are automatically excluded from production builds by Unity. They
 
 These two assertions behave differently in NUnit 3:
 
-| Assertion | Type matching | Returns |
-|-----------|--------------|---------|
-| `Assert.ThrowsAsync<T>(...)` | **Exact type only** — fails if a subclass is thrown | `Task<T>` (awaitable) |
+| Assertion | Type matching | Returns (NUnit 3) |
+|-----------|--------------|-------------------|
+| `Assert.ThrowsAsync<T>(...)` | **Exact type only** — fails if a subclass is thrown | `T` (the exception, synchronously) |
 | `Assert.CatchAsync<T>(...)` | **Subclass-compatible** — passes if `T` or any subclass is thrown | `T` (the exception, synchronously) |
 
 > "When used with a Type argument, `Assert.Throws` requires that exact type to be thrown. … you may use `Assert.Catch`, which differs from `Assert.Throws` in allowing derived types." — NUnit documentation
 
-(`CatchAsync` / `ThrowsAsync` are the async counterparts of `Catch` / `Throws` and share the same type-matching semantics.) `TaskCanceledException` is a subclass of `OperationCanceledException`, so `Assert.ThrowsAsync<OperationCanceledException>` on a task that throws `TaskCanceledException` **fails** the exact-type check.
+(`CatchAsync` / `ThrowsAsync` are the async counterparts of `Catch` / `Throws` and share the same type-matching semantics.) `TaskCanceledException` is a subclass of `OperationCanceledException`, so `Assert.ThrowsAsync<OperationCanceledException>` on a task that throws `TaskCanceledException` **fails** the exact-type check. 
 
-### `Assert.CatchAsync<T>` returns synchronously — no `await`
+### `Assert.ThrowsAsync<T>` and `Assert.CatchAsync<T>` return synchronously in NUnit 3 — no `await`
 
-`Assert.CatchAsync<T>` returns the caught exception as `T` directly (not `Task<T>`). Do NOT `await` it:
+In NUnit 3, `Assert.ThrowsAsync<T>` and `Assert.CatchAsync<T>` return the caught exception as `T` directly (not `Task<T>`). Do NOT `await` them:
 
 ```csharp
 // ✅ No await — CatchAsync returns T synchronously
 Assert.CatchAsync<OperationCanceledException>(async () => await delayTask);
 
-// ❌ CS0029 — cannot await T (not a Task)
+// ❌ CS1061 — cannot await T (does not contain a GetAwaiter definition)
 await Assert.CatchAsync<OperationCanceledException>(async () => await delayTask);
 ```
 
